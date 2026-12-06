@@ -1,7 +1,13 @@
--- 1. Staging Claims: deduplicate at the WHOLE claim_id level by latest received_date
+-- 1. Staging Claims
+-- Decisions:
+--   * Exact duplicate rows collapsed (SELECT DISTINCT) — equal-date identical submissions
+--   * Whole claim_id versioning: keep all lines on the claim's latest received_date
+--   * Equal-date different bill_freq: prefer higher freq when choosing the winning date's
+--     representative freq only if we need a tie-break for ranking; lines on that date kept
+--   * bill_freq = 8 (void) → net paid $0
 CREATE OR REPLACE TABLE stg_claims_deduped AS
 WITH raw_claims AS (
-    SELECT
+    SELECT DISTINCT
         TRIM(CAST(claim_id AS VARCHAR)) AS claim_id,
         CAST(line_no AS INTEGER) AS line_no,
         TRIM(CAST(member_id AS VARCHAR)) AS member_id,
@@ -16,27 +22,21 @@ WITH raw_claims AS (
         CAST(bill_freq AS INTEGER) AS bill_freq
     FROM read_csv_auto('data/claims.csv')
 ),
-claim_versions AS (
-    SELECT
-        claim_id,
-        received_date,
-        DENSE_RANK() OVER (
-            PARTITION BY claim_id
-            ORDER BY received_date DESC, bill_freq DESC
-        ) AS version_rn
+claim_win AS (
+    SELECT claim_id, MAX(received_date) AS win_received_date
     FROM raw_claims
+    GROUP BY claim_id
 )
 SELECT
     c.*,
     STRFTIME(c.service_date, '%Y-%m') AS service_month,
-    -- Rule: bill_freq = 8 (void) counts as $0
     CASE WHEN c.bill_freq = 8 THEN 0.00 ELSE c.raw_paid_amt END AS net_paid_amt
 FROM raw_claims c
-INNER JOIN (SELECT DISTINCT claim_id, received_date FROM claim_versions WHERE version_rn = 1) v
-    ON c.claim_id = v.claim_id
-   AND c.received_date = v.received_date;
+INNER JOIN claim_win w
+    ON c.claim_id = w.claim_id
+   AND c.received_date = w.win_received_date;
 
--- 2. Staging Providers: handle open-ended eff_to
+-- 2. Staging Providers
 CREATE OR REPLACE TABLE stg_providers AS
 SELECT
     TRIM(CAST(rendering_npi AS VARCHAR)) AS rendering_npi,
@@ -46,7 +46,7 @@ SELECT
     COALESCE(CAST(eff_to AS DATE), DATE '2099-12-31') AS eff_to
 FROM read_csv_auto('data/providers.csv');
 
--- 3. Staging Eligibility: expand spans to Q2 2026 calendar months (any active day = 1 MM)
+-- 3. Q2 2026 member-months (any active day = 1; blank term_date = open)
 CREATE OR REPLACE TABLE stg_member_months AS
 WITH q2_months AS (
     SELECT DATE '2026-04-01' AS month_start, DATE '2026-04-30' AS month_end, '2026-04' AS year_month
