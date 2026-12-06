@@ -25,10 +25,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 | Topic | Rule |
 |-------|------|
+| LOB labels (exact from CSVs) | **`MA`** and **`MEDICAID`** in both `claims.csv` and `eligibility.csv` (no `COMMERCIAL` / `COMM` string in this extract) |
 | Period / snapshot | Q2 service months 2026-04..06 for PMPM; snapshot 2026-12-04 |
 | Finance control | **$35,567.54** (Yuki Novak); tie within 0.5% |
-| Claim versions | Whole `claim_id`: keep all lines on latest `received_date` |
-| Equal-date / dups | `SELECT DISTINCT` collapses exact duplicate rows; if same date has multiple freqs, lines on that winning date are retained |
+| Claim versions | Whole claim versioning: keep all lines on latest `received_date` |
+| Equal-date / dups | `SELECT DISTINCT *` collapsed **4** exact duplicate rows (same claim, line, received_date, paid, freq). Different `line_no` values stay separate. Audit: **0** rows share `(claim, line, received_date)` with conflicting `paid_amt` |
 | Voids (`bill_freq=8`) | Net paid = $0 |
 | Claims outside eligibility | **Keep in paid, flag in DQ** if service date/LOB has no overlapping eligibility span (zero such rows in this extract) |
 | Missing NPI | Keep; `group_id = Unassigned` |
@@ -36,6 +37,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | Group attribution | Highest Q2 spend `group_id` that month; else Unassigned (rolls up to LOB MM) |
 | Providers | `service_date` between `eff_from` and `COALESCE(eff_to, 2099-12-31)` |
 | Incomplete month | `DATE_DIFF(day, month_end, 2026-12-04) <= 120` |
+| LOB Q2 total PMPM | **Σ paid ÷ Σ member-months** over Apr–Jun (not `AVG` of monthly PMPMs) |
 | Finance grain note | Control total matches **extract-wide** versioned net paid (includes 2 Mar-2026 service lines = $1,030.63). Q2 PMPM numerators use Apr–Jun service only. |
 
 ## Lineage
@@ -61,7 +63,7 @@ data/providers.csv ─┘                                              │
 
 ## Findings (≤150 words)
 
-Medicaid is the larger Q2 cost pool versus MA on both paid dollars and PMPM in several months. Provider-group concentration (especially Summit / River / Coast) plus an `Unassigned` bucket for missing NPIs are the actionable slices—not member-level outliers. Prior Northstar breakages were structural: summing every claim version/void and dropping blank NPIs. This rebuild zeros voids, keeps one claim version, retains Unassigned spend, and ties to Yuki’s control total. Two March service claims sit in the finance book ($1,030.63); they are in the recon total but outside Apr–Jun PMPM numerators—call that out so the board does not confuse extract-wide paid with Q2-service PMPM. Next: monitor Unassigned NPI volume and Stage 3 capitation as a separate monthly grain before combining with FFS.
+Using exact LOB labels from the extracts (`MA`, `MEDICAID`): **MEDICAID** is the larger Q2 pool ($21,486 / 53 MM → **$405.40** PMPM) vs **MA** ($13,051 / 40 MM → **$326.27** PMPM), with totals as Σpaid/ΣMM not an average of monthly rates. Of $34,536.91 Q2 service spend, **PG-RIVER** leads at $14,221 (41%), then PG-SUMMIT $9,793 (28%) and PG-COAST $9,517 (28%). **Unassigned is $1,005.30 (2.9%) — all from blank `rendering_npi`**, not unmatched roster NPIs. Northstar’s miss was structural (every version/void summed; blank NPIs dropped). This rebuild zeros voids, versions once, keeps Unassigned, and ties Yuki’s $35,567.54 at $0. March service dollars ($1,031) sit in finance but outside Apr–Jun PMPM numerators.
 
 ## PHI
 
