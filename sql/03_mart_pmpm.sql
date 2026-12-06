@@ -1,4 +1,22 @@
--- 1. Primary Output: LOB x Month PMPM (Q2 service months only)
+-- Capitation aggregated independently at (lob, year_month) / (lob, group_id, year_month)
+CREATE OR REPLACE TABLE int_capitation_lob_month AS
+SELECT
+    lob,
+    year_month,
+    SUM(cap_paid_amt) AS capitation_paid_amt
+FROM stg_capitation
+GROUP BY 1, 2;
+
+CREATE OR REPLACE TABLE int_capitation_group_month AS
+SELECT
+    lob,
+    group_id,
+    year_month,
+    SUM(cap_paid_amt) AS capitation_paid_amt
+FROM stg_capitation
+GROUP BY 1, 2, 3;
+
+-- 1. Primary: LOB × month with claims / capitation / total
 CREATE OR REPLACE TABLE mart_pmpm_lob_month AS
 WITH mm_agg AS (
     SELECT lob, year_month, month_end, COUNT(*) AS member_months
@@ -6,17 +24,25 @@ WITH mm_agg AS (
     GROUP BY 1, 2, 3
 ),
 claims_agg AS (
-    SELECT lob, service_month AS year_month, SUM(net_paid_amt) AS total_paid_amt
+    SELECT lob, service_month AS year_month, SUM(net_paid_amt) AS claims_paid_amt
     FROM int_claims_enriched
     WHERE is_q2_service
     GROUP BY 1, 2
 )
 SELECT
-    COALESCE(m.lob, c.lob) AS lob,
-    COALESCE(m.year_month, c.year_month) AS year_month,
+    COALESCE(m.lob, c.lob, k.lob) AS lob,
+    COALESCE(m.year_month, c.year_month, k.year_month) AS year_month,
     COALESCE(m.member_months, 0) AS member_months,
-    ROUND(COALESCE(c.total_paid_amt, 0.00), 2) AS total_paid_amt,
-    ROUND(COALESCE(c.total_paid_amt, 0.00) / NULLIF(m.member_months, 0), 2) AS pmpm,
+    ROUND(COALESCE(c.claims_paid_amt, 0.00), 2) AS claims_paid_amt,
+    ROUND(COALESCE(k.capitation_paid_amt, 0.00), 2) AS capitation_paid_amt,
+    ROUND(COALESCE(c.claims_paid_amt, 0.00) + COALESCE(k.capitation_paid_amt, 0.00), 2) AS total_paid_amt,
+    ROUND(COALESCE(c.claims_paid_amt, 0.00) / NULLIF(m.member_months, 0), 2) AS claims_pmpm,
+    ROUND(COALESCE(k.capitation_paid_amt, 0.00) / NULLIF(m.member_months, 0), 2) AS capitation_pmpm,
+    ROUND(
+        (COALESCE(c.claims_paid_amt, 0.00) + COALESCE(k.capitation_paid_amt, 0.00))
+        / NULLIF(m.member_months, 0),
+        2
+    ) AS total_pmpm,
     CASE
         WHEN m.month_end IS NOT NULL
          AND DATE_DIFF('day', m.month_end, DATE '2026-12-04') <= 120 THEN TRUE
@@ -25,21 +51,28 @@ SELECT
 FROM mm_agg m
 FULL OUTER JOIN claims_agg c
     ON m.lob = c.lob AND m.year_month = c.year_month
+FULL OUTER JOIN int_capitation_lob_month k
+    ON COALESCE(m.lob, c.lob) = k.lob
+   AND COALESCE(m.year_month, c.year_month) = k.year_month
 ORDER BY 1, 2;
 
--- LOB totals across Q2
+-- LOB Q2 totals (Σ components / Σ MM)
 CREATE OR REPLACE TABLE mart_pmpm_lob_total AS
 SELECT
     lob,
     'Q2-2026' AS period,
     SUM(member_months) AS member_months,
+    ROUND(SUM(claims_paid_amt), 2) AS claims_paid_amt,
+    ROUND(SUM(capitation_paid_amt), 2) AS capitation_paid_amt,
     ROUND(SUM(total_paid_amt), 2) AS total_paid_amt,
-    ROUND(SUM(total_paid_amt) / NULLIF(SUM(member_months), 0), 2) AS pmpm
+    ROUND(SUM(claims_paid_amt) / NULLIF(SUM(member_months), 0), 2) AS claims_pmpm,
+    ROUND(SUM(capitation_paid_amt) / NULLIF(SUM(member_months), 0), 2) AS capitation_pmpm,
+    ROUND(SUM(total_paid_amt) / NULLIF(SUM(member_months), 0), 2) AS total_pmpm
 FROM mart_pmpm_lob_month
 GROUP BY 1
 ORDER BY 1;
 
--- 2. Breakdown: LOB x Provider Group x Month
+-- 2. Breakdown: LOB × group × month (claims + cap combined after separate aggs)
 CREATE OR REPLACE TABLE mart_pmpm_group_month AS
 WITH mm_grp AS (
     SELECT lob, attributed_group_id AS group_id, year_month, month_end, COUNT(*) AS member_months
@@ -47,18 +80,24 @@ WITH mm_grp AS (
     GROUP BY 1, 2, 3, 4
 ),
 claims_grp AS (
-    SELECT lob, group_id, service_month AS year_month, SUM(net_paid_amt) AS total_paid_amt
+    SELECT lob, group_id, service_month AS year_month, SUM(net_paid_amt) AS claims_paid_amt
     FROM int_claims_enriched
     WHERE is_q2_service
     GROUP BY 1, 2, 3
 )
 SELECT
-    COALESCE(m.lob, c.lob) AS lob,
-    COALESCE(m.group_id, c.group_id) AS group_id,
-    COALESCE(m.year_month, c.year_month) AS year_month,
+    COALESCE(m.lob, c.lob, k.lob) AS lob,
+    COALESCE(m.group_id, c.group_id, k.group_id) AS group_id,
+    COALESCE(m.year_month, c.year_month, k.year_month) AS year_month,
     COALESCE(m.member_months, 0) AS member_months,
-    ROUND(COALESCE(c.total_paid_amt, 0.00), 2) AS total_paid_amt,
-    ROUND(COALESCE(c.total_paid_amt, 0.00) / NULLIF(m.member_months, 0), 2) AS pmpm,
+    ROUND(COALESCE(c.claims_paid_amt, 0.00), 2) AS claims_paid_amt,
+    ROUND(COALESCE(k.capitation_paid_amt, 0.00), 2) AS capitation_paid_amt,
+    ROUND(COALESCE(c.claims_paid_amt, 0.00) + COALESCE(k.capitation_paid_amt, 0.00), 2) AS total_paid_amt,
+    ROUND(
+        (COALESCE(c.claims_paid_amt, 0.00) + COALESCE(k.capitation_paid_amt, 0.00))
+        / NULLIF(m.member_months, 0),
+        2
+    ) AS total_pmpm,
     CASE
         WHEN m.month_end IS NOT NULL
          AND DATE_DIFF('day', m.month_end, DATE '2026-12-04') <= 120 THEN TRUE
@@ -67,38 +106,45 @@ SELECT
 FROM mm_grp m
 FULL OUTER JOIN claims_grp c
     ON m.lob = c.lob AND m.group_id = c.group_id AND m.year_month = c.year_month
+FULL OUTER JOIN int_capitation_group_month k
+    ON COALESCE(m.lob, c.lob) = k.lob
+   AND COALESCE(m.group_id, c.group_id) = k.group_id
+   AND COALESCE(m.year_month, c.year_month) = k.year_month
 ORDER BY 1, 2, 3;
 
--- 3. Reconciliation bridge vs Yuki Novak $35,567.54
--- Finance control = extract-wide net paid after versioning (includes two Mar-2026 service lines).
+-- 3. Reconciliation bridge vs corrected finance control $39,743.54
 CREATE OR REPLACE TABLE reconciliation_bridge AS
 SELECT 1 AS step_order,
-       'Raw extract paid (all versions/voids, all service dates)' AS step_name,
-       ROUND(SUM(CAST(paid_amt AS DECIMAL(12,2))), 2) AS amount
-FROM read_csv_auto('data/claims.csv')
+       'Stage2 claims net paid (voids=$0, extract-wide)' AS step_name,
+       ROUND(SUM(net_paid_amt), 2) AS amount
+FROM stg_claims_deduped
 UNION ALL
 SELECT 2,
-       'After exact-row dedupe + whole-claim latest received_date (voids still signed)',
-       ROUND(SUM(raw_paid_amt), 2)
-FROM stg_claims_deduped
+       'Q2 capitation (coverage_month, incl. adjustments)',
+       ROUND(SUM(cap_paid_amt), 2)
+FROM stg_capitation
 UNION ALL
 SELECT 3,
-       'Reconciled net paid (voids = $0) — finance control grain',
-       ROUND(SUM(net_paid_amt), 2)
-FROM stg_claims_deduped
+       'Combined medical cost (claims + capitation)',
+       ROUND(
+           (SELECT SUM(net_paid_amt) FROM stg_claims_deduped)
+         + (SELECT SUM(cap_paid_amt) FROM stg_capitation),
+           2
+       )
 UNION ALL
-SELECT 4,
-       'Of which Q2 service (2026-04-01..06-30)',
-       ROUND(SUM(net_paid_amt), 2)
-FROM int_claims_enriched WHERE is_q2_service
+SELECT 4, 'Prior Stage2 finance control (claims only)', 35567.54
 UNION ALL
-SELECT 5,
-       'Of which pre-Q2 service in extract (Mar 2026)',
-       ROUND(SUM(net_paid_amt), 2)
-FROM int_claims_enriched WHERE NOT is_q2_service
+SELECT 5, 'Corrected finance control (Yuki Novak, w/ capitation)', 39743.54
 UNION ALL
-SELECT 6, 'Finance control total (Yuki Novak)', 35567.54
+SELECT 6,
+       'Variance vs corrected control',
+       ROUND(
+           (SELECT SUM(net_paid_amt) FROM stg_claims_deduped)
+         + (SELECT SUM(cap_paid_amt) FROM stg_capitation)
+         - 39743.54,
+           2
+       )
 UNION ALL
 SELECT 7,
-       'Variance vs finance (reconciled net − control)',
-       ROUND((SELECT SUM(net_paid_amt) FROM stg_claims_deduped) - 35567.54, 2);
+       'Delta vs prior Stage2 control (capitation add)',
+       ROUND(39743.54 - 35567.54, 2);

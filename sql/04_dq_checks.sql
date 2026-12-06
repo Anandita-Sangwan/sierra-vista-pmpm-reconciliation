@@ -1,21 +1,42 @@
 -- Data-quality assertions (fail loudly when violated)
--- Run after marts are built.
 
--- 1) Finance tie-out within 0.5%
 CREATE OR REPLACE TABLE dq_results AS
 WITH recon AS (
-    SELECT SUM(net_paid_amt) AS ours FROM stg_claims_deduped
-),
-chk AS (
     SELECT
-        'finance_tieout_0_5pct' AS check_name,
-        ROUND(ours, 2) AS observed,
-        35567.54 AS expected,
-        ROUND(ours - 35567.54, 2) AS variance,
-        ABS(ours - 35567.54) <= 35567.54 * 0.005 AS passed
-    FROM recon
+        (SELECT SUM(net_paid_amt) FROM stg_claims_deduped) AS claims_net,
+        (SELECT SUM(cap_paid_amt) FROM stg_capitation) AS cap_net
 )
-SELECT * FROM chk;
+SELECT
+    'finance_tieout_0_5pct' AS check_name,
+    ROUND(claims_net + cap_net, 2) AS observed,
+    39743.54 AS expected,
+    ROUND(claims_net + cap_net - 39743.54, 2) AS variance,
+    ABS(claims_net + cap_net - 39743.54) <= 39743.54 * 0.005 AS passed
+FROM recon;
+
+INSERT INTO dq_results
+SELECT
+    'capitation_file_loaded' AS check_name,
+    (SELECT COUNT(*) FROM stg_capitation),
+    1,
+    (SELECT COUNT(*) FROM stg_capitation),
+    (SELECT COUNT(*) FROM stg_capitation) > 0;
+
+INSERT INTO dq_results
+SELECT
+    'claims_component_present' AS check_name,
+    (SELECT SUM(claims_paid_amt) FROM mart_pmpm_lob_month),
+    1,
+    (SELECT SUM(claims_paid_amt) FROM mart_pmpm_lob_month),
+    (SELECT COALESCE(SUM(claims_paid_amt), 0) FROM mart_pmpm_lob_month) > 0;
+
+INSERT INTO dq_results
+SELECT
+    'capitation_component_present' AS check_name,
+    (SELECT SUM(capitation_paid_amt) FROM mart_pmpm_lob_month),
+    1,
+    (SELECT SUM(capitation_paid_amt) FROM mart_pmpm_lob_month),
+    (SELECT COALESCE(SUM(capitation_paid_amt), 0) FROM mart_pmpm_lob_month) <> 0;
 
 INSERT INTO dq_results
 SELECT

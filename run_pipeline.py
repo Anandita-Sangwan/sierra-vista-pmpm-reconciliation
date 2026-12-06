@@ -17,29 +17,28 @@ SCRIPTS = [
     "sql/03_mart_pmpm.sql",
     "sql/04_dq_checks.sql",
 ]
-
-
-def exec_sql(con: duckdb.DuckDBPyConnection, sql: str) -> None:
-    """Run a multi-statement script; DuckDB execute() runs all statements."""
-    con.execute(sql)
+REQUIRED = (
+    "data/claims.csv",
+    "data/eligibility.csv",
+    "data/providers.csv",
+    "data/capitation_q2_2026.csv",
+)
 
 
 def main() -> None:
-    missing = [
-        p
-        for p in ("data/claims.csv", "data/eligibility.csv", "data/providers.csv")
-        if not (ROOT / p).exists()
-    ]
+    missing = [p for p in REQUIRED if not (ROOT / p).exists()]
     if missing:
-        raise SystemExit(f"Missing {missing}. Place Stage 2 CSVs in data/ and re-run.")
+        raise SystemExit(
+            f"Missing required inputs {missing}. "
+            "Place claims, eligibility, providers, and capitation CSVs in data/."
+        )
 
     con = duckdb.connect(":memory:")
     for script in SCRIPTS:
         print(f"\n--- Executing {script} ---")
-        sql = (ROOT / script).read_text()
-        exec_sql(con, sql)
+        con.execute((ROOT / script).read_text())
         if script.endswith("00_profile.sql"):
-            # Re-print profile selects for visibility
+            sql = (ROOT / script).read_text()
             for part in sql.split(";"):
                 part = part.strip()
                 if part.upper().startswith("SELECT"):
@@ -67,7 +66,7 @@ def main() -> None:
     for table, path in exports.items():
         con.execute(f"COPY {table} TO '{path}' (HEADER, DELIMITER ',')")
 
-    print("\n=== LOB x MONTH PMPM ===")
+    print("\n=== LOB x MONTH (claims / cap / total) ===")
     print(con.execute("SELECT * FROM mart_pmpm_lob_month").df().to_string(index=False))
     print("\n=== LOB Q2 TOTALS ===")
     print(con.execute("SELECT * FROM mart_pmpm_lob_total").df().to_string(index=False))

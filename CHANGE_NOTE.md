@@ -1,0 +1,3 @@
+# Stage 3 change note (≤120 words)
+
+Loaded `capitation_q2_2026.csv` and aggregated it alone to `(lob, coverage_month)` / `(lob, group, coverage_month)` before combining with FFS—no claim-line join (avoids fan-out). PMPM outputs now show **claims / capitation / total**. Denominator unchanged (eligibility member-months). Finance control moved **$35,567.54 → $39,743.54** (+**$4,176.00** = sum of `cap_paid_amt`, including one -$38 River Medicaid adjustment). Claims net unpaid unchanged; only total medical cost and PMPM rose. DQ now fails if claims or capitation components are missing. Variance vs corrected control: **$0.00**.

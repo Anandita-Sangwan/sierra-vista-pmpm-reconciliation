@@ -1,8 +1,8 @@
 step_order,step_name,amount
-1,"Raw extract paid (all versions/voids, all service dates)",77608.66
-2,After exact-row dedupe + whole-claim latest received_date (voids still signed),33406.71
-3,Reconciled net paid (voids = $0) — finance control grain,35567.54
-4,Of which Q2 service (2026-04-01..06-30),34536.91
-5,Of which pre-Q2 service in extract (Mar 2026),1030.63
-6,Finance control total (Yuki Novak),35567.54
-7,Variance vs finance (reconciled net − control),0.00
+1,"Stage2 claims net paid (voids=$0, extract-wide)",35567.54
+2,"Q2 capitation (coverage_month, incl. adjustments)",4176.00
+3,Combined medical cost (claims + capitation),39743.54
+4,Prior Stage2 finance control (claims only),35567.54
+5,"Corrected finance control (Yuki Novak, w/ capitation)",39743.54
+6,Variance vs corrected control,0.00
+7,Delta vs prior Stage2 control (capitation add),4176.00

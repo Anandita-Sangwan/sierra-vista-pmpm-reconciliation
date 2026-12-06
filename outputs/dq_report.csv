@@ -1,5 +1,8 @@
 check_name,observed,expected,variance,passed
-finance_tieout_0_5pct,35567.54,35567.54,0.00,true
+finance_tieout_0_5pct,39743.54,39743.54,0.00,true
+capitation_file_loaded,13.00,1.00,13.00,true
+claims_component_present,34536.91,1.00,34536.91,true
+capitation_component_present,4176.00,1.00,4176.00,true
 mm_group_rolls_to_lob,93.00,93.00,0.00,true
 no_claim_line_fanout,71.00,71.00,0.00,true
 unique_lob_month_grain,6.00,6.00,0.00,true

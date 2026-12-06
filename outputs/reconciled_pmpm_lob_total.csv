@@ -1,3 +1,3 @@
-lob,period,member_months,total_paid_amt,pmpm
-MA,Q2-2026,40,13050.75,326.27
-MEDICAID,Q2-2026,53,21486.16,405.4
+lob,period,member_months,claims_paid_amt,capitation_paid_amt,total_paid_amt,claims_pmpm,capitation_pmpm,total_pmpm
+MA,Q2-2026,40,13050.75,2200.00,15250.75,326.27,55.0,381.27
+MEDICAID,Q2-2026,53,21486.16,1976.00,23462.16,405.4,37.28,442.68

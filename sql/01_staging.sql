@@ -73,3 +73,18 @@ FROM raw_elig e
 INNER JOIN q2_months m
     ON e.eff_date <= m.month_end
    AND e.term_date >= m.month_start;
+
+-- 4. Capitation (monthly/member grain — do NOT join to claim lines)
+-- Attribute to coverage_month; include adj_flag adjustments as signed dollars.
+CREATE OR REPLACE TABLE stg_capitation AS
+SELECT
+    TRIM(CAST(coverage_month AS VARCHAR)) AS year_month,
+    TRIM(CAST(paid_month AS VARCHAR)) AS paid_month,
+    TRIM(UPPER(lob)) AS lob,
+    COALESCE(NULLIF(TRIM(CAST(provider_group AS VARCHAR)), ''), 'Unassigned') AS group_id,
+    CAST(capitated_members AS INTEGER) AS capitated_members,
+    CAST(cap_rate AS DECIMAL(12,2)) AS cap_rate,
+    CAST(cap_paid_amt AS DECIMAL(12,2)) AS cap_paid_amt,
+    TRIM(UPPER(adj_flag)) AS adj_flag
+FROM read_csv_auto('data/capitation_q2_2026.csv');
+

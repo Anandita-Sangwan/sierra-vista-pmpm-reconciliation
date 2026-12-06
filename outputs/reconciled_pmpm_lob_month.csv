@@ -1,7 +1,7 @@
-lob,year_month,member_months,total_paid_amt,pmpm,is_incomplete_month
-MA,2026-04,13,2388.51,183.73,false
-MA,2026-05,14,6439.27,459.95,false
-MA,2026-06,13,4222.97,324.84,false
-MEDICAID,2026-04,15,4862.05,324.14,false
-MEDICAID,2026-05,20,8811.75,440.59,false
-MEDICAID,2026-06,18,7812.36,434.02,false
+lob,year_month,member_months,claims_paid_amt,capitation_paid_amt,total_paid_amt,claims_pmpm,capitation_pmpm,total_pmpm,is_incomplete_month
+MA,2026-04,13,2388.51,715.00,3103.51,183.73,55.0,238.73,false
+MA,2026-05,14,6439.27,770.00,7209.27,459.95,55.0,514.95,false
+MA,2026-06,13,4222.97,715.00,4937.97,324.84,55.0,379.84,false
+MEDICAID,2026-04,15,4862.05,608.00,5470.05,324.14,40.53,364.67,false
+MEDICAID,2026-05,20,8811.75,684.00,9495.75,440.59,34.2,474.79,false
+MEDICAID,2026-06,18,7812.36,684.00,8496.36,434.02,38.0,472.02,false

@@ -7,7 +7,7 @@ SQL-first DuckDB pipeline that rebuilds a board-ready PMPM table by LOB (and pro
 ```bash
 cd sierra-vista-pmpm-reconciliation
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-# place claims.csv eligibility.csv providers.csv in data/
+# place claims.csv eligibility.csv providers.csv capitation_q2_2026.csv in data/
 .venv/bin/python run_pipeline.py
 ```
 
@@ -27,7 +27,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 |-------|------|
 | LOB labels (exact from CSVs) | **`MA`** and **`MEDICAID`** in both `claims.csv` and `eligibility.csv` (no `COMMERCIAL` / `COMM` string in this extract) |
 | Period / snapshot | Q2 service months 2026-04..06 for PMPM; snapshot 2026-12-04 |
-| Finance control | **$35,567.54** (Yuki Novak); tie within 0.5% |
+| Finance control | **$39,743.54** (Yuki Novak, claims + capitation); prior Stage 2 claims-only was $35,567.54 |
+| Capitation | Load `capitation_q2_2026.csv`; aggregate alone by coverage month then add to FFS (no claim-line join) |
+| PMPM parts | LOB outputs show **claims / capitation / total** paid and PMPM |
 | Claim versions | Whole claim versioning: keep all lines on latest `received_date` |
 | Equal-date / dups | `SELECT DISTINCT *` collapsed **4** exact duplicate rows (same claim, line, received_date, paid, freq). Different `line_no` values stay separate. Audit: **0** rows share `(claim, line, received_date)` with conflicting `paid_amt` |
 | Voids (`bill_freq=8`) | Net paid = $0 |
