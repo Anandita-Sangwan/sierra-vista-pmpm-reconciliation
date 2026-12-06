@@ -1,0 +1,15 @@
+# Keep member-level synthetic data strictly local (never push PHI/member rows)
+data/
+*.csv
+*.parquet
+*.duckdb
+
+# Allow aggregated, de-identified outputs only
+!outputs/reconciled_pmpm_lob_month.csv
+!outputs/reconciled_pmpm_group_month.csv
+!outputs/reconciliation_bridge.csv
+
+# Python / macOS
+.venv/
+__pycache__/
+.DS_Store
