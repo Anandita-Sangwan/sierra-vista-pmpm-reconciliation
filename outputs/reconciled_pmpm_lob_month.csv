@@ -1,0 +1,7 @@
+lob,year_month,member_months,total_paid_amt,pmpm,is_incomplete_month
+MA,2026-04,13,2388.51,183.73,false
+MA,2026-05,14,6439.27,459.95,false
+MA,2026-06,13,4222.97,324.84,false
+MEDICAID,2026-04,15,4862.05,324.14,false
+MEDICAID,2026-05,20,8811.75,440.59,false
+MEDICAID,2026-06,18,7812.36,434.02,false

@@ -1,0 +1,8 @@
+step_order,step_name,amount
+1,"Raw extract paid (all versions/voids, all service dates)",77608.66
+2,After exact-row dedupe + whole-claim latest received_date (voids still signed),33406.71
+3,Reconciled net paid (voids = $0) — finance control grain,35567.54
+4,Of which Q2 service (2026-04-01..06-30),34536.91
+5,Of which pre-Q2 service in extract (Mar 2026),1030.63
+6,Finance control total (Yuki Novak),35567.54
+7,Variance vs finance (reconciled net − control),0.00

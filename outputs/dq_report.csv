@@ -1,0 +1,5 @@
+check_name,observed,expected,variance,passed
+finance_tieout_0_5pct,35567.54,35567.54,0.00,true
+mm_group_rolls_to_lob,93.00,93.00,0.00,true
+no_claim_line_fanout,71.00,71.00,0.00,true
+unique_lob_month_grain,6.00,6.00,0.00,true

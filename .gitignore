@@ -5,9 +5,12 @@ data/
 *.duckdb
 
 # Allow aggregated, de-identified outputs only
+!outputs/
 !outputs/reconciled_pmpm_lob_month.csv
+!outputs/reconciled_pmpm_lob_total.csv
 !outputs/reconciled_pmpm_group_month.csv
 !outputs/reconciliation_bridge.csv
+!outputs/dq_report.csv
 
 # Python / macOS
 .venv/
